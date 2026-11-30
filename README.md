@@ -32,18 +32,18 @@ Language: **C# 12 / .NET 8**, console application, no frameworks or external lib
 ## Project Structure
 
 ```
-TMPS (branch lab-2)/
+TMPS (branch lab-3)/
 ├── CarServiceBehavioral/
 │   ├── Client/
 │   │   └── WorkshopClient.cs            the only client of the system
 │   ├── Domain/
-│   │   ├── State/                       State           (Lab 2)
+│   │   ├── State/                       State           (Lab 3)
 │   │   │   ├── OrderState.cs            abstract state
 │   │   │   └── OrderStates.cs           6 concrete states
-│   │   ├── Observer/                    Observer        (Lab 2)
+│   │   ├── Observer/                    Observer        (Lab 3)
 │   │   │   ├── IOrderObserver.cs        observer interface + event data
 │   │   │   └── OrderObservers.cs        SMS notifier, dashboard, accounting
-│   │   ├── Strategy/                    Strategy        (Lab 2)
+│   │   ├── Strategy/                    Strategy        (Lab 3)
 │   │   │   ├── IPricingStrategy.cs      strategy interface + 3 strategies
 │   │   │   └── Cashier.cs               strategy context
 │   │   ├── Models/
@@ -59,7 +59,7 @@ TMPS (branch lab-2)/
 │   └── Program.cs
 └── CarServiceBehavioral.Tests/
     ├── CreationalPatternsTests.cs       tests from Lab 1
-    └── BehavioralPatternsTests.cs       tests for Lab 2
+    └── BehavioralPatternsTests.cs       tests for Lab 3
 ```
 
 
@@ -397,7 +397,7 @@ When the work starts, the client takes a bay from the Lab 1 Object Pool for the 
 
 ## How to Run
 
-Requires the .NET 8 SDK. From the repository root (branch `lab-2`):
+Requires the .NET 8 SDK. From the repository root (branch `lab-3`):
 
 ```
 dotnet run --project CarServiceBehavioral
