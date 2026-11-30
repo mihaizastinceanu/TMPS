@@ -7,7 +7,7 @@ namespace CarServiceStructural.Domain.Models;
 /// A named group of services sold together with a discount, e.g. "Basic Maintenance".
 /// Packages are cloned from templates instead of being built from scratch every time.
 /// </summary>
-public class ServicePackage : IPrototype<ServicePackage>
+public class ServicePackage : IPrototype<ServicePackage>, IWorkItem
 {
     private List<RepairService> _services;
 
@@ -24,6 +24,10 @@ public class ServicePackage : IPrototype<ServicePackage>
     public IReadOnlyList<RepairService> Services => _services;
 
     public decimal TotalCost => _services.Sum(s => s.TotalCost) * (1 - DiscountPercent / 100m);
+
+    // Decorator: a whole package is also a ConcreteComponent, so extras can wrap it too.
+    string IWorkItem.Description => $"{Name} package (-{DiscountPercent}%)";
+    decimal IWorkItem.Price => TotalCost;
 
     public void AddService(RepairService service) => _services.Add(service);
 

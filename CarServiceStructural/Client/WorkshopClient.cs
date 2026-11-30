@@ -112,10 +112,8 @@ public class WorkshopClient
     private static void PrintOrder(ServiceOrder order)
     {
         Console.WriteLine($"Order #{order.Number} - {order.Vehicle.DisplayName}, owner {order.Vehicle.OwnerName}");
-        foreach (var package in order.Packages)
-            Console.WriteLine($"  [package] {package.Name} (-{package.DiscountPercent}%): {package.TotalCost:F2} MDL");
-        foreach (var service in order.Services)
-            Console.WriteLine($"  {service.Name}: {service.TotalCost:F2} MDL");
+        foreach (var item in order.Items)
+            Console.WriteLine($"  {item.Description}: {item.Price:F2} MDL");
         if (order.Mechanic is not null)
             Console.WriteLine($"  Mechanic: {order.Mechanic}");
         if (order.Notes is not null)

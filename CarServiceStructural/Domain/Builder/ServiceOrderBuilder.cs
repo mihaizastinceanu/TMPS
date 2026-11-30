@@ -11,8 +11,7 @@ namespace CarServiceStructural.Domain.Builder;
 public class ServiceOrderBuilder
 {
     private Vehicle? _vehicle;
-    private readonly List<RepairService> _services = new();
-    private readonly List<ServicePackage> _packages = new();
+    private readonly List<IWorkItem> _items = new();
     private string? _mechanic;
     private string? _notes;
     private bool _isUrgent;
@@ -23,15 +22,16 @@ public class ServiceOrderBuilder
         return this;
     }
 
-    public ServiceOrderBuilder AddService(RepairService service)
-    {
-        _services.Add(service);
-        return this;
-    }
+    public ServiceOrderBuilder AddService(RepairService service) => AddItem(service);
 
-    public ServiceOrderBuilder AddPackage(ServicePackage package)
+    public ServiceOrderBuilder AddPackage(ServicePackage package) => AddItem(package);
+
+    /// <summary>
+    /// Adds any work item, also one wrapped with extras (Lab 2, Decorator).
+    /// </summary>
+    public ServiceOrderBuilder AddItem(IWorkItem item)
     {
-        _packages.Add(package);
+        _items.Add(item);
         return this;
     }
 
@@ -60,12 +60,12 @@ public class ServiceOrderBuilder
     {
         if (_vehicle is null)
             throw new InvalidOperationException("An order needs a vehicle.");
-        if (_services.Count == 0 && _packages.Count == 0)
+        if (_items.Count == 0)
             throw new InvalidOperationException("An order needs at least one service or package.");
 
         var registry = WorkshopRegistry.Instance;
-        var order = new ServiceOrder(registry.NextOrderNumber(), _vehicle, _services.ToList(),
-            _packages.ToList(), _mechanic, _notes, _isUrgent);
+        var order = new ServiceOrder(registry.NextOrderNumber(), _vehicle, _items.ToList(),
+            _mechanic, _notes, _isUrgent);
         registry.Register(order);
         return order;
     }
