@@ -1,112 +1,146 @@
-using CarServiceStructural.Domain.Builder;
+using System.Diagnostics;
+using CarServiceStructural.Domain.Adapter;
+using CarServiceStructural.Domain.Decorator;
+using CarServiceStructural.Domain.Facade;
 using CarServiceStructural.Domain.Factory.PartsFactories;
 using CarServiceStructural.Domain.Factory.ServiceCreators;
 using CarServiceStructural.Domain.Models;
-using CarServiceStructural.Domain.Pool;
 using CarServiceStructural.Domain.Prototype;
 using CarServiceStructural.Domain.Registry;
 
 namespace CarServiceStructural.Client;
 
 /// <summary>
-/// Client code: uses the creational patterns to serve the customers and prints the results.
+/// The only client of the system. It works with abstractions only:
+/// IServiceDesk (Facade), IPartsSupplier (Adapter / Proxy) and IWorkItem (Decorator).
 /// </summary>
 public class WorkshopClient
 {
+    private readonly IServiceDesk _desk;
+    private readonly IReadOnlyList<IPartsSupplier> _suppliers;
+
+    public WorkshopClient(IServiceDesk desk, IReadOnlyList<IPartsSupplier> suppliers)
+    {
+        _desk = desk;
+        _suppliers = suppliers;
+    }
+
     public void Run()
     {
-        // Singleton
-        var registry = WorkshopRegistry.Instance;
-        Console.WriteLine($"=== {registry.WorkshopName} ===");
-        Console.WriteLine($"Singleton: same instance every time = {ReferenceEquals(registry, WorkshopRegistry.Instance)}");
+        Console.WriteLine($"=== {WorkshopRegistry.Instance.WorkshopName} ===");
         Console.WriteLine();
 
-        // Abstract Factory: the customer chooses the parts tier once
+        MeasureCache("TB-KIT-01");
+        ShowSupplierOffers("TB-KIT-01", "WP-220", "SP-IR4", "AF-110");
+
+        // Lab 1 creational patterns still create the services and packages
         IPartsFactory oem = new OemPartsFactory();
         IPartsFactory aftermarket = new AftermarketPartsFactory();
-
-        // Factory Method: each creator builds its own type of service
-        Console.WriteLine("--- Abstract Factory + Factory Method ---");
-        var oilCreator = new OilChangeCreator();
-        var oemOil = oilCreator.PrepareService(oem);
-        var cheapOil = oilCreator.PrepareService(aftermarket);
-        Console.WriteLine($"{oemOil.Name} with {oemOil.Parts[0].Name}: {oemOil.TotalCost:F2} MDL");
-        Console.WriteLine($"{cheapOil.Name} with {cheapOil.Parts[0].Name}: {cheapOil.TotalCost:F2} MDL");
-        Console.WriteLine();
-
-        // Prototype: packages are copied from templates and then customized
-        Console.WriteLine("--- Prototype ---");
         var catalog = PackageCatalog.CreateDefault(oem);
-        var custom = catalog.Get("Basic Maintenance");
-        custom.Name = "Basic Maintenance + Brakes";
-        custom.AddService(new BrakeReplacementCreator().PrepareService(oem));
-        var template = catalog.Get("Basic Maintenance");
-        Console.WriteLine($"Template:   {template.Name}, {template.Services.Count} services, {template.TotalCost:F2} MDL");
-        Console.WriteLine($"Customized: {custom.Name}, {custom.Services.Count} services, {custom.TotalCost:F2} MDL");
+
+        Console.WriteLine("--- Extras on top of services and packages (Decorator) ---");
+        IWorkItem plain = catalog.Get("Basic Maintenance");
+        IWorkItem washed = new CarWashDecorator(plain);
+        IWorkItem washedAndDelivered = new PickupDeliveryDecorator(washed);
+        IWorkItem everything = new ExtendedWarrantyDecorator(washedAndDelivered);
+        foreach (var item in new[] { plain, washed, washedAndDelivered, everything })
+            Console.WriteLine($"{item.Description}: {item.Price:F2} MDL");
         Console.WriteLine();
 
-        // Builder: orders are assembled step by step
-        Console.WriteLine("--- Builder ---");
-        var logan = new Vehicle("Ion Popescu", "Dacia", "Logan", "C AB 123", 2018);
-        var corolla = new Vehicle("Maria Rusu", "Toyota", "Corolla", "K XY 777", 2021);
+        Console.WriteLine("--- Orders at the service desk (Facade -> Proxy -> Adapter, Builder, Decorator) ---");
+        var loganRequest = new OrderRequest(new Vehicle("Ion Popescu", "Dacia", "Logan", "C AB 123", 2018))
+        {
+            Mechanic = "Andrei"
+        };
+        loganRequest.Items.Add(new PickupDeliveryDecorator(new CarWashDecorator(catalog.Get("Basic Maintenance"))));
+        loganRequest.PartCodes.Add("TB-KIT-01");
 
-        var firstOrder = new ServiceOrderBuilder()
-            .ForVehicle(logan)
-            .AddService(cheapOil)
-            .AssignMechanic("Andrei")
-            .Build();
+        var corollaRequest = new OrderRequest(new Vehicle("Maria Rusu", "Toyota", "Corolla", "K XY 777", 2021))
+        {
+            IsUrgent = true
+        };
+        corollaRequest.Items.Add(new ExtendedWarrantyDecorator(catalog.Get("Full Check")));
+        corollaRequest.PartCodes.Add("WP-220");
+        corollaRequest.PartCodes.Add("SP-IR4");
 
-        var secondOrder = new ServiceOrderBuilder()
-            .ForVehicle(corolla)
-            .AddPackage(catalog.Get("Full Check"))
-            .WithNotes("Noise from the front wheels")
-            .MarkUrgent()
-            .Build();
+        var focusRequest = new OrderRequest(new Vehicle("Elena Ciobanu", "Ford", "Focus", "B CD 456", 2016));
+        focusRequest.Items.Add(new BrakeReplacementCreator().PrepareService(aftermarket));
+        focusRequest.PartCodes.Add("SP-IR4");
+        focusRequest.PartCodes.Add("AF-110");
 
-        var focus = new Vehicle("Elena Ciobanu", "Ford", "Focus", "B CD 456", 2016);
-        var thirdOrder = new ServiceOrderBuilder()
-            .ForVehicle(focus)
-            .AddService(new BrakeReplacementCreator().PrepareService(aftermarket))
-            .Build();
+        var orders = new List<ServiceOrder>();
+        foreach (var request in new[] { loganRequest, corollaRequest, focusRequest })
+        {
+            var order = _desk.OpenOrder(request);
+            orders.Add(order);
+            PrintOrder(order);
+        }
 
-        var octavia = new Vehicle("Victor Lungu", "Skoda", "Octavia", "O EF 789", 2020);
-        var fourthOrder = new ServiceOrderBuilder()
-            .ForVehicle(octavia)
-            .AddPackage(catalog.Get("Basic Maintenance"))
-            .Build();
-
-        PrintOrder(firstOrder);
-        PrintOrder(secondOrder);
-        PrintOrder(thirdOrder);
-        PrintOrder(fourthOrder);
-
-        Console.WriteLine($"Orders in registry: {registry.Orders.Count}");
+        var octaviaRequest = new OrderRequest(new Vehicle("Victor Lungu", "Skoda", "Octavia", "O EF 789", 2020));
+        octaviaRequest.PartCodes.Add("BRK-DISC-9");
+        try
+        {
+            _desk.OpenOrder(octaviaRequest);
+        }
+        catch (InvalidOperationException error)
+        {
+            Console.WriteLine($"Order for {octaviaRequest.Vehicle.DisplayName} refused: {error.Message}");
+        }
         Console.WriteLine();
 
-        // Object Pool: the orders share 3 repair bays, the 4th order waits until one is free
-        Console.WriteLine("--- Object Pool ---");
-        var bays = new RepairBayPool();
-        Console.WriteLine($"Repair bays: {bays.Capacity}, free: {bays.FreeBays}");
+        Console.WriteLine("--- Work in the repair bays (Facade -> Object Pool) ---");
+        foreach (var order in orders)
+        {
+            var bay = _desk.StartWork(order);
+            Console.WriteLine($"Order #{order.Number} {order.Vehicle.DisplayName} -> bay {bay.Number}");
+        }
+        Console.WriteLine();
+        foreach (var order in orders)
+        {
+            Console.WriteLine(_desk.FinishWork(order));
+            Console.WriteLine();
+        }
+    }
 
-        var firstBay = bays.Acquire(firstOrder);
-        var secondBay = bays.Acquire(secondOrder);
-        var thirdBay = bays.Acquire(thirdOrder);
-        foreach (var bay in new[] { firstBay, secondBay, thirdBay })
-            Console.WriteLine($"Order #{bay.CurrentOrder!.Number} {bay.CurrentVehicle!.DisplayName} -> bay {bay.Number}");
-        Console.WriteLine($"Free bays: {bays.FreeBays}");
+    /// <summary>
+    /// Every supplier is used through the same interface, whatever its file format is.
+    /// </summary>
+    private void ShowSupplierOffers(params string[] partCodes)
+    {
+        Console.WriteLine("--- Supplier offers (Adapter: CSV in EUR and XML in bani -> one interface) ---");
+        foreach (var code in partCodes)
+        {
+            Console.WriteLine(code);
+            foreach (var supplier in _suppliers)
+            {
+                var part = supplier.FindPart(code);
+                Console.WriteLine(part is null
+                    ? $"  {supplier.Name,-10} does not sell it"
+                    : $"  {supplier.Name,-10} {part.Name,-32} {part.Price,9:F2} MDL {(part.InStock ? "in stock" : "OUT OF STOCK")}");
+            }
+        }
+        Console.WriteLine();
+    }
 
-        var waiting = bays.AcquireAsync(fourthOrder);
-        Console.WriteLine($"Order #{fourthOrder.Number} {octavia.DisplayName} is waiting for a free bay (got one: {waiting.IsCompleted})");
+    /// <summary>
+    /// Measures the same request twice: the first one reads the suppliers' files,
+    /// the second one is answered by the proxies from their cache.
+    /// </summary>
+    private void MeasureCache(string partCode)
+    {
+        Console.WriteLine("--- Measurement (Proxy) ---");
+        var timer = Stopwatch.StartNew();
+        var offer = _desk.FindBestOffer(partCode);
+        var firstMs = timer.Elapsed.TotalMilliseconds;
 
-        Console.WriteLine($"Bay {firstBay.Number} finished order #{firstOrder.Number} and is released");
-        bays.Release(firstBay);
-        var fourthBay = waiting.GetAwaiter().GetResult();
-        Console.WriteLine($"Order #{fourthOrder.Number} {octavia.DisplayName} -> bay {fourthBay.Number}");
+        timer.Restart();
+        _desk.FindBestOffer(partCode);
+        var secondMs = timer.Elapsed.TotalMilliseconds;
 
-        bays.Release(secondBay);
-        bays.Release(thirdBay);
-        bays.Release(fourthBay);
-        Console.WriteLine($"All orders are done, free bays: {bays.FreeBays}");
+        Console.WriteLine($"Best offer for {partCode}: {offer.Name} from {offer.Supplier}, {offer.Price:F2} MDL");
+        Console.WriteLine($"  first request (files are read):  {firstMs,8:F3} ms");
+        Console.WriteLine($"  same request again (from cache): {secondMs,8:F3} ms");
+        Console.WriteLine();
     }
 
     private static void PrintOrder(ServiceOrder order)
@@ -116,8 +150,6 @@ public class WorkshopClient
             Console.WriteLine($"  {item.Description}: {item.Price:F2} MDL");
         if (order.Mechanic is not null)
             Console.WriteLine($"  Mechanic: {order.Mechanic}");
-        if (order.Notes is not null)
-            Console.WriteLine($"  Notes: {order.Notes}");
         if (order.IsUrgent)
             Console.WriteLine($"  Urgent: +{ServiceOrder.UrgentFeePercent}%");
         Console.WriteLine($"  Total: {order.TotalCost:F2} MDL");

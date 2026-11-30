@@ -13,10 +13,10 @@ public class InvoicePrinter
         var text = new StringBuilder();
         text.AppendLine($"Invoice for order #{order.Number}, {order.Vehicle.DisplayName}, {order.Vehicle.OwnerName}");
         foreach (var item in order.Items)
-            text.AppendLine($"  {item.Description,-62} {item.Price,10:F2} MDL");
+            text.AppendLine($"  {item.Description,-70} {item.Price,10:F2} MDL");
         if (order.IsUrgent)
-            text.AppendLine($"  {"Urgent fee +" + ServiceOrder.UrgentFeePercent + "%",-62}");
-        text.Append($"  {"TOTAL",-62} {order.TotalCost,10:F2} MDL");
+            text.AppendLine($"  Urgent fee +{ServiceOrder.UrgentFeePercent}%");
+        text.Append($"  {"TOTAL",-70} {order.TotalCost,10:F2} MDL");
         return text.ToString();
     }
 }
