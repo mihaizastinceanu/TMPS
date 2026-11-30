@@ -28,3 +28,19 @@ public class EngineDiagnostics : RepairService
     public override string Name => "Engine Diagnostics";
     public override decimal LaborCost => 400.00m;
 }
+
+/// <summary>
+/// Installing a part bought from an external supplier (Lab 2). Labor plus the supplier's price.
+/// </summary>
+public class PartInstallation : RepairService
+{
+    private readonly string _partName;
+
+    public PartInstallation(SupplierPart part) : base(new IPart[] { part })
+    {
+        _partName = part.Name;
+    }
+
+    public override string Name => $"Installation: {_partName}";
+    public override decimal LaborCost => 250.00m;
+}
