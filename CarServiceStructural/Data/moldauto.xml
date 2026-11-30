@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<catalog vendor="MoldAuto">
+  <item code="TB-KIT-01" stock="2">
+    <title>Timing belt kit (Contitech)</title>
+    <price unit="bani">119000</price>
+  </item>
+  <item code="WP-220" stock="4">
+    <title>Water pump (Hepu)</title>
+    <price unit="bani">98000</price>
+  </item>
+  <item code="SP-IR4" stock="7">
+    <title>Iridium spark plugs x4 (Denso)</title>
+    <price unit="bani">76000</price>
+  </item>
+</catalog>
